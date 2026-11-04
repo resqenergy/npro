@@ -111,4 +111,17 @@ def run_simulation(session: requests.Session, project_data: dict) -> None:
     response.raise_for_status()
     run_data = response.json()
     if run_data["response"] != "success":
+        if run_data["server_msg"] == "newBackendVersionError":
+            version = get_current_backend_version()
+            raise RuntimeError(f"New backend version is {version} (your version is {settings.NPRO_VERSION}). You can update version via environment var NPRO_VERSION. ")
         raise RuntimeError(f"Could not run simulation. Error: '{run_data['server_msg']}'")
+
+
+def get_current_backend_version() -> str:
+    """Return current backend version from NPRO API."""
+    response = requests.post(f"{settings.NPRO_API}/get_webtool_config")
+    response.raise_for_status()
+    data = response.json()
+    if data["response"] != "success":
+        raise RuntimeError("Could not get backend version.")
+    return data["config_data_webtool"]["BACKEND_VERSION"]
