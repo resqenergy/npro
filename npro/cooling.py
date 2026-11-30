@@ -4,6 +4,10 @@ from npro import settings  # reference settings.WEATHER_DIR live so monkeypatch 
 
 NORMALIZED_HEATING_REFERENCE_TEMPERATURE = -12
 NORMALIZED_COOLING_REFERENCE_TEMPERATURE = 38
+# Daily-mean CDD base: outdoor balance point, not a room setpoint. 18 °C follows the common
+# CDD18 convention (ASHRAE 65 °F ≈ 18.3 °C; DWD cooling degree hours at 18 °C).
+# See docs/research/cdd-base-temperature.md
+COOLING_DEGREE_DAY_BASE_TEMPERATURE = 18
 
 
 def extract_airtemp_from_csv(file_path, **kwargs):
@@ -109,9 +113,9 @@ if __name__ == "__main__":
     print(f"Total heat demand: {heat_demand:.2f}")
 
     # Cooling
-    base_temp = 12
+    base_temp = COOLING_DEGREE_DAY_BASE_TEMPERATURE
     cdd = calculate_cdd(
-        airtemp_series, base_temp=base_temp, limit_temp=18, case="cooling"
+        airtemp_series, base_temp=base_temp, limit_temp=base_temp, case="cooling"
     )
     print(f"Total CDD: {cdd:.2f}")
     heat_demand = calculate_cool_demand(

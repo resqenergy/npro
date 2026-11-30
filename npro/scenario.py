@@ -113,11 +113,11 @@ def adapt_building(building_data: dict, building_update_data: dict, weather_data
     current_building_data.update(default_values)
 
     # If dynamic cooling calculation is activated,
-    # we need to read cooling temperature limit, desired temperature and cooling power from default values
+    # we read cooling temperature limit and reference cooling demand from default values (CDD base is fixed, see cooling.py)
     # to calculate resulting cooling energy per year
     if "calculate_cooling_demand" in building_update_data and building_update_data.pop("calculate_cooling_demand"):
         temp_limit = default_values['limitTempCool']
-        base_temp = default_values['supplyTempSpaceCool']
+        base_temp = cooling.COOLING_DEGREE_DAY_BASE_TEMPERATURE
         cooling_demand_ref = default_values['annDemSpecCool']
         cooling_factor = cooling.calculate_cooling_factor(weather_data, base_temp, temp_limit)
         cooling_demand = cooling_demand_ref * cooling_factor
