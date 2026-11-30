@@ -102,7 +102,7 @@ if __name__ == "__main__":
 
     # Heating
     temp_limit = 15
-    temp_innen = 70
+    temp_innen = 20
     hdd = calculate_cdd(
         airtemp_series, base_temp=temp_innen, limit_temp=temp_limit
     )
