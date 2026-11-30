@@ -14,7 +14,8 @@ TEST_DATA_DIR = pathlib.Path(__file__).parent / "test_data"
 BUILDING_UPDATE_DATA = {
     "floorArea": 1000,
     "calculate_cooling_demand": True,
-    "shOption": "heatLoad",
+    "calculate_heating_demand": True,
+    "shOption": "both",
     "peakDemHeatOption": "total",
 }
 

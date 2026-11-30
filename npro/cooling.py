@@ -25,8 +25,9 @@ def extract_airtemp_from_csv(file_path, **kwargs):
 
 def calculate_cdd(airtemp_series, base_temp, limit_temp, case="heating"):
     """
-    Calculates Cooling Degree Days (CDD) from a pandas.Series.
-    CDD = sum(max(0, T_avg - T_base)) for each day.
+    Calculates heating or cooling degree days from a pandas.Series.
+    Heating: sum(T_base - T_avg) for days with T_avg < T_limit.
+    Cooling: sum(T_avg - T_base) for days with T_avg > T_limit.
     """
     if isinstance(airtemp_series, dict):
         airtemp_series = pd.Series(
@@ -75,21 +76,20 @@ def calculate_cool_demand(
     return cdd * max_cool_power / 1000 * 24 / delta_t
 
 
-def calculate_cooling_factor(airtemp_series, base_temp, limit_temp) -> float:
+def calculate_climate_factor(airtemp_series, base_temp, limit_temp, case) -> float:
     """
-    Return cooling factor based on relation between reference CDD and CDD from given air temperature.
+    Return climate factor as ratio of degree days of given air temperature to degree days of reference weather.
     """
-    cdd_weather = calculate_cdd(airtemp_series, base_temp, limit_temp, case="cooling")
+    dd_weather = calculate_cdd(airtemp_series, base_temp, limit_temp, case=case)
 
     file_path = settings.WEATHER_DIR / "npro_ref.csv"
     if not file_path.exists():
-        error_msg = f"Missing 'npro_ref.csv' in {settings.WEATHER_DIR} for calculating cooling factor."
+        error_msg = f"Missing 'npro_ref.csv' in {settings.WEATHER_DIR} for calculating climate factor."
         raise FileNotFoundError(error_msg)
     airtemp_series_ref = extract_airtemp_from_csv(file_path)
-    cdd_ref = calculate_cdd(airtemp_series_ref, base_temp, limit_temp, case="cooling")
+    dd_ref = calculate_cdd(airtemp_series_ref, base_temp, limit_temp, case=case)
 
-    cooling_factor = cdd_weather / cdd_ref
-    return cooling_factor
+    return dd_weather / dd_ref
 
 
 if __name__ == "__main__":

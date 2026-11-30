@@ -34,6 +34,8 @@ BUILDING_ENERGIE_KEYS = (
     ("plugLoadsProfile",),
 )
 
+INDOOR_TEMP_HEATING = 20  # °C, room setpoint for heating degree days (G20/limitTempHeating)
+
 BUILDING_TRIGGERS = {
     "addrCountry": "country",
     "addrCity": "city",
@@ -119,9 +121,22 @@ def adapt_building(building_data: dict, building_update_data: dict, weather_data
         temp_limit = default_values['limitTempCool']
         base_temp = default_values['supplyTempSpaceCool']
         cooling_demand_ref = default_values['annDemSpecCool']
-        cooling_factor = cooling.calculate_cooling_factor(weather_data, base_temp, temp_limit)
+        cooling_factor = cooling.calculate_climate_factor(weather_data, base_temp, temp_limit, case="cooling")
         cooling_demand = cooling_demand_ref * cooling_factor
         current_building_data['annDemSpecCool'] = cooling_demand
+
+    # If dynamic heating calculation is activated, annual space heating demand is scaled by heating degree days.
+    # shOption "both" makes NPRO use the given annual demand while keeping the area-based heat load.
+    if building_update_data.pop("calculate_heating_demand", False):
+        if building_update_data.get("shOption", "both") != "both":
+            raise ValueError("'calculate_heating_demand' requires shOption 'both'.")
+        heating_factor = cooling.calculate_climate_factor(
+            weather_data, INDOOR_TEMP_HEATING, default_values["limitTempHeating"], case="heating"
+        )
+        current_building_data["annDemSpecHeat"] = default_values["annDemSpecHeat"] * heating_factor
+        current_building_data["shOption"] = "both"
+        # peakDemHeatOption must match shOption, otherwise NPRO building calculation fails ("total" verified for "both")
+        current_building_data["peakDemHeatOption"] = "total"
 
     current_building_data.update(building_update_data)
     return current_building_data
