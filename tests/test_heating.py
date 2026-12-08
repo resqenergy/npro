@@ -80,3 +80,47 @@ def test_adapt_building_scales_annual_heat_demand_by_weather(_mock_defaults):
 def test_adapt_building_rejects_heating_flag_with_other_sh_option(_mock_defaults):
     with pytest.raises(ValueError, match="shOption"):
         scenario.adapt_building(BUILDING, {"calculate_heating_demand": True, "shOption": "heatLoad"}, _weather(0))
+
+
+
+def _heating_factor(offset: float, limit_temp: float) -> float:
+    return cooling.calculate_climate_factor(_weather(offset), scenario.INDOOR_TEMP_HEATING, limit_temp, case="heating")
+
+
+def test_adapt_building_scales_given_annual_heat_demand(_mock_defaults):
+    """A scenario's annDemSpecHeat replaces NPRO's default and is then scaled by weather."""
+    result = scenario.adapt_building(BUILDING, {"calculate_heating_demand": True, "annDemSpecHeat": 130}, _weather(2))
+
+    assert result["annDemSpecHeat"] == pytest.approx(130 * _heating_factor(2, DEFAULTS["limitTempHeating"]))
+
+
+def test_adapt_building_uses_given_heating_limit_temperature(_mock_defaults):
+    result = scenario.adapt_building(BUILDING, {"calculate_heating_demand": True, "limitTempHeating": 15}, _weather(2))
+
+    assert result["annDemSpecHeat"] == pytest.approx(DEFAULTS["annDemSpecHeat"] * _heating_factor(2, 15))
+
+
+def test_adapt_building_keeps_given_annual_heat_demand_without_flag(_mock_defaults):
+    result = scenario.adapt_building(BUILDING, {"annDemSpecHeat": 130}, _weather(2))
+
+    assert result["annDemSpecHeat"] == 130
+
+
+def test_adapt_building_scales_given_annual_cool_demand_with_given_limit(monkeypatch):
+    """A scenario's annDemSpecCool and limitTempCool replace NPRO's defaults before scaling by weather."""
+    defaults = {**DEFAULTS, "annDemSpecCool": 10, "limitTempCool": 18}
+    monkeypatch.setattr(api, "get_default_building_data", lambda _: dict(defaults))
+    calls = []
+
+    def fake_factor(weather_data, base_temp, limit_temp, case):
+        calls.append((base_temp, limit_temp, case))
+        return 2.0
+
+    monkeypatch.setattr(cooling, "calculate_climate_factor", fake_factor)
+    update = {"calculate_cooling_demand": True, "annDemSpecCool": 30, "limitTempCool": 22}
+
+    result = scenario.adapt_building(BUILDING, update, _weather(0))
+
+    assert result["annDemSpecCool"] == pytest.approx(60)
+    assert calls == [(cooling.COOLING_DEGREE_DAY_BASE_TEMPERATURE, 22, "cooling")]
+    assert "calculate_cooling_demand" not in result

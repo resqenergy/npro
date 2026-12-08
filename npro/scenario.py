@@ -114,31 +114,36 @@ def adapt_building(building_data: dict, building_update_data: dict, weather_data
         del default_values["peakDemHeatOption"]
     current_building_data.update(default_values)
 
-    # If dynamic cooling calculation is activated,
-    # we read cooling temperature limit and reference cooling demand from default values (CDD base is fixed, see cooling.py)
-    # to calculate resulting cooling energy per year
-    if "calculate_cooling_demand" in building_update_data and building_update_data.pop("calculate_cooling_demand"):
-        temp_limit = default_values['limitTempCool']
-        base_temp = cooling.COOLING_DEGREE_DAY_BASE_TEMPERATURE
-        cooling_demand_ref = default_values['annDemSpecCool']
-        cooling_factor = cooling.calculate_climate_factor(weather_data, base_temp, temp_limit, case="cooling")
-        cooling_demand = cooling_demand_ref * cooling_factor
-        current_building_data['annDemSpecCool'] = cooling_demand
+    calculate_cooling_demand = building_update_data.pop("calculate_cooling_demand", False)
+    calculate_heating_demand = building_update_data.pop("calculate_heating_demand", False)
+    if calculate_heating_demand and building_update_data.get("shOption", "both") != "both":
+        raise ValueError("'calculate_heating_demand' requires shOption 'both'.")
+
+    # Apply scenario values first, so dynamic demands below scale given values, not only defaults.
+    current_building_data.update(building_update_data)
+
+    # If dynamic cooling calculation is activated, annual cooling demand is scaled by cooling degree days
+    # (CDD base is fixed, see cooling.py).
+    if calculate_cooling_demand:
+        cooling_factor = cooling.calculate_climate_factor(
+            weather_data,
+            cooling.COOLING_DEGREE_DAY_BASE_TEMPERATURE,
+            current_building_data["limitTempCool"],
+            case="cooling",
+        )
+        current_building_data["annDemSpecCool"] *= cooling_factor
 
     # If dynamic heating calculation is activated, annual space heating demand is scaled by heating degree days.
     # shOption "both" makes NPRO use the given annual demand while keeping the area-based heat load.
-    if building_update_data.pop("calculate_heating_demand", False):
-        if building_update_data.get("shOption", "both") != "both":
-            raise ValueError("'calculate_heating_demand' requires shOption 'both'.")
+    if calculate_heating_demand:
         heating_factor = cooling.calculate_climate_factor(
-            weather_data, INDOOR_TEMP_HEATING, default_values["limitTempHeating"], case="heating"
+            weather_data, INDOOR_TEMP_HEATING, current_building_data["limitTempHeating"], case="heating"
         )
-        current_building_data["annDemSpecHeat"] = default_values["annDemSpecHeat"] * heating_factor
+        current_building_data["annDemSpecHeat"] *= heating_factor
         current_building_data["shOption"] = "both"
         # peakDemHeatOption must match shOption, otherwise NPRO building calculation fails ("total" verified for "both")
         current_building_data["peakDemHeatOption"] = "total"
 
-    current_building_data.update(building_update_data)
     return current_building_data
 
 
